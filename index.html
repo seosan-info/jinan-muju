@@ -1503,8 +1503,8 @@ body.lock{overflow:hidden}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const ROUTE_NOS = ["1","2-1","2-2","3-1","3-2","3-3","3-4","4-1","4-2","4-3","4-4","5","77","78","진안1","진안10","진안100","진안101","진안102","진안103","진안104","진안106","진안107","진안108","진안109","진안11","진안111","진안112","진안113","진안114","진안115","진안116","진안117","진안118","진안12","진안121","진안123","진안124","진안125","진안126","진안129","진안13","진안130","진안131","진안132","진안134","진안135","진안136","진안137","진안138","진안14","진안141","진안142","진안143","진안144","진안145","진안146","진안147","진안148","진안149","진안15","진안150","진안151","진안152","진안153","진안154","진안16","진안17","진안18","진안19","진안2","진안20","진안21","진안22","진안23","진안24","진안25","진안26","진안27","진안28","진안29","진안3","진안30","진안31","진안32","진안33","진안34","진안35","진안36","진안37","진안38","진안39","진안4","진안40","진안41","진안43","진안44","진안45","진안46","진안47","진안48","진안49","진안5","진안50","진안51","진안52","진안53","진안54","진안55","진안56","진안57","진안58","진안59","진안6","진안60","진안61","진안63","진안64","진안65","진안66","진안67","진안68","진안69","진안7","진안70","진안71","진안72","진안73","진안74","진안75","진안78","진안79","진안8","진안80","진안81","진안82","진안83","진안84","진안85","진안86","진안88","진안89","진안9","진안90","진안92","진안94","진안95","진안96","진안98","진안99"];;
-/* ── 서산공용버스터미널 출발 시외·고속·공항 (2026. 12. 1. 확인) ─────
-   · 출발 시각은 서산공용버스터미널 공식 배차시간표와 버스타고·코버스 조회(2026. 12. 2. 기준)를
+/* ── 진안시외버스공용정류장(진안터미널) 출발 시외·고속 ────────────
+   · 출발 시각은 진안시외버스공용정류장 공개 시간표와 버스타고·코버스 조회(2026. 12. 기준)를
      대조해 정리한 참고값입니다. 요일·계절에 따라 달라질 수 있습니다.
      요금은 2026. 10. 1. 시외·고속 9% 인상 반영값(개통 안내 요금은 각 노선 note에 함께 적음).
    · 실제 좌석·등급·요금은 예매 페이지에서 날짜와 시간을 골라 확인합니다. */
@@ -3148,16 +3148,18 @@ const NSTOP = {
   mode: 'idle',                     /* idle | near(내 위치) | stop(고른 정류장) */
   sel: null, denied: false, all: null
 };
-const NS_DEF = { lat: 35.9048, lng: 127.1620 };   /* 진안군청 일대 — 위치를 못 받을 때 */
-const NS_CITY = '35010';                          /* 진안·무주 정류장은 전주시 BIS(35010) TAGO cityCode로 조회된다 */
-const NS_DEF_LABEL = '진안군청 일대';
-/* 주요 거점 칩 — 화면에는 알기 쉬운 이름을, 조회에는 TAGO 정류장 이름을 쓴다 */
+const NS_DEF = { lat: 35.7920, lng: 127.4308 };   /* 진안터미널 일대 — 위치를 못 받을 때 */
+const NS_CITIES = ['35320', '35330'];             /* TAGO cityCode: 진안군 · 무주군 */
+const NS_DEF_LABEL = '진안터미널 일대';
+/* 주요 거점 칩 — 화면에는 알기 쉬운 이름을, 조회에는 TAGO 정류장 이름(또는 좌표)을 쓴다.
+   두 군에 같은 이름의 정류장이 있어도 city 로 그 군 정류장만 고른다. */
 const NS_HUBS = [
-  { t:'삼례터미널', ns:['삼례터미널'] },
-  { t:'고산터미널', ns:['고산터미널'] },
-  { t:'봉동읍', ns:['봉동읍생활복지센터','봉동'] },
-  { t:'전북도립미술관', ns:['전북도립미술관'] },
-  { t:'이서면(혁신도시)', ns:['지방자치인재개발원'] }
+  { t:'진안터미널', city:'35320', ns:['진안터미널'] },
+  { t:'진안군청', city:'35320', lat:35.7915, lng:127.4249 },
+  { t:'마이산', city:'35320', ns:['마이산북부','마이산북부관광정보센터앞'] },
+  { t:'무주공용버스터미널', city:'35330', ns:['무주공용버스터미널'] },
+  { t:'무주군청', city:'35330', ns:['무주군청'] },
+  { t:'설천(구천동)', city:'35330', ns:['설천공용버스터미널','구천동'] }
 ];
 const nsEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const nsPad = n => (n < 10 ? '0' : '') + n;
@@ -3199,29 +3201,37 @@ function nsEach(list, limit, fn){
     for (let j = 0; j < Math.min(limit, list.length); j++) run();
   });
 }
-/* 진안·무주 정류장 전체 — 12시간 캐시 */
+/* 진안군(35320)·무주군(35330) 정류장 전체 — 12시간 캐시.
+   정류장마다 조회에 쓸 cityCode(c)를 붙이고, 두 군에 함께 등록된 정류장은 cs 에 두 코드를 모은다. */
 function nsStops(){
   try {
-    const raw = localStorage.getItem('jinanmuju_stops_v1');
+    const raw = localStorage.getItem('jinanmuju_stops_v2');
     if (raw){
       const o = JSON.parse(raw);
       if (o && o.v && o.v.length && Date.now() - o.t < 12 * 3600 * 1000) return Promise.resolve(o.v);
     }
   } catch(e){}
-  const one = (pg, tryN) => nsItems('BusSttnInfoInqireService/getSttnNoList', { cityCode:NS_CITY, numOfRows:1000, pageNo:pg })
-    .catch(e => (tryN > 1 ? new Promise(r => setTimeout(r, 700)).then(() => one(pg, tryN - 1)) : Promise.reject(e)));
-  return Promise.all([one(1, 2), one(2, 2).catch(() => [])]).then(parts => {
-    const v = parts[0].concat(parts[1]).map(s => ({
-      id: String(s.nodeid || ''), nm: String(s.nodenm || '').trim(), no: String(s.nodeno || ''),
-      lat: Number(s.gpslati), lng: Number(s.gpslong)
-    })).filter(s => s.id && s.nm && isFinite(s.lat) && isFinite(s.lng));
-    try { localStorage.setItem('jinanmuju_stops_v1', JSON.stringify({ t:Date.now(), v:v })); } catch(e){}
+  const one = (city, pg, tryN) => nsItems('BusSttnInfoInqireService/getSttnNoList', { cityCode:city, numOfRows:1000, pageNo:pg })
+    .catch(e => (tryN > 1 ? new Promise(r => setTimeout(r, 700)).then(() => one(city, pg, tryN - 1)) : Promise.reject(e)));
+  const byCity = city => Promise.all([one(city, 1, 2), one(city, 2, 2).catch(() => [])]);
+  return Promise.all(NS_CITIES.map(byCity)).then(parts => {
+    const byId = {}, v = [];
+    parts.forEach((list, k) => list[0].concat(list[1]).forEach(s => {
+      const id = String(s.nodeid || ''), nm = String(s.nodenm || '').trim();
+      const lat = Number(s.gpslati), lng = Number(s.gpslong), c = NS_CITIES[k];
+      if (!id || !nm || !isFinite(lat) || !isFinite(lng)) return;
+      if (byId[id]){ if (byId[id].cs.indexOf(c) < 0) byId[id].cs.push(c); return; }
+      const o = { id:id, nm:nm, no:String(s.nodeno || ''), lat:lat, lng:lng, c:c, cs:[c] };
+      byId[id] = o; v.push(o);
+    }));
+    try { localStorage.setItem('jinanmuju_stops_v2', JSON.stringify({ t:Date.now(), v:v })); } catch(e){}
     return v;
   });
 }
 /* 노선 정류장 순서 — 6시간 캐시 */
-function nsRouteStops(rid){
-  const key = 'jinanmuju_rs_' + rid;
+function nsRouteStops(rid, city){
+  const cc = city || NS_CITIES[0];
+  const key = 'jinanmuju_rs_' + cc + '_' + rid;
   try {
     const raw = localStorage.getItem(key);
     if (raw){
@@ -3229,7 +3239,7 @@ function nsRouteStops(rid){
       if (o && o.v && Date.now() - o.t < 6 * 3600 * 1000) return Promise.resolve(o.v);
     }
   } catch(e){}
-  return nsItems('BusRouteInfoInqireService/getRouteAcctoThrghSttnList', { routeId:rid, numOfRows:400 })
+  return nsItems('BusRouteInfoInqireService/getRouteAcctoThrghSttnList', { cityCode:cc, routeId:rid, numOfRows:400 })
     .then(list => {
       const v = list.map(s => ({ nodeid:String(s.nodeid || ''), nodenm:String(s.nodenm || ''), nodeord:Number(s.nodeord) || 0 }));
       try { localStorage.setItem(key, JSON.stringify({ t:Date.now(), v:v })); } catch(e){}
@@ -3237,8 +3247,18 @@ function nsRouteStops(rid){
     });
 }
 function nsSaved(){
-  try { const r = JSON.parse(localStorage.getItem(NSTOP.key) || 'null'); if (r && isFinite(r.lat) && isFinite(r.lng)) return r; } catch(e){}
+  try {
+    const r = JSON.parse(localStorage.getItem(NSTOP.key) || 'null');
+    if (r && isFinite(r.lat) && isFinite(r.lng)){
+      if (nsInRegion(r.lat, r.lng)) return r;
+      localStorage.removeItem(NSTOP.key);   /* 진안·무주 밖에 저장된 옛 위치는 버린다 */
+    }
+  } catch(e){}
   return null;
+}
+/* 진안군청·무주군청 45km 안이면 이 지역으로 본다(다른 지역에서 복제된 저장 위치 구분) */
+function nsInRegion(lat, lng){
+  return nsDistance(lat, lng, 35.7915, 127.4249) < 45000 || nsDistance(lat, lng, 36.0063, 127.6609) < 45000;
 }
 function nsSave(lat, lng, name){
   try { localStorage.setItem(NSTOP.key, JSON.stringify({ lat:lat, lng:lng, name:name || '', ts:Date.now() })); } catch(e){}
@@ -3271,18 +3291,35 @@ function nsFindList(all, q){
 function nsStopGroup(all, st){
   const nodes = all.filter(s => s.nm === st.nm && nsDistance(st.lat, st.lng, s.lat, s.lng) < 700)
     .sort((a, b) => nsDistance(st.lat, st.lng, a.lat, a.lng) - nsDistance(st.lat, st.lng, b.lat, b.lng));
-  const list = (nodes.length ? nodes : [st]).map(s => ({ id:s.id, nm:s.nm, no:s.no, distance:0, lat:s.lat, lng:s.lng, live:0 }));
+  const list = (nodes.length ? nodes : [st]).map(s => ({ id:s.id, nm:s.nm, no:s.no, distance:0, lat:s.lat, lng:s.lng, c:s.c, cs:s.cs, live:0 }));
   return { name: st.nm, distance: 0, nodes: list, live: false };
 }
-/* 거점 칩 → 이름이 같은 정류장들(예: 구터미널 3곳)을 모두 묶는다 */
+/* 거점 칩 → 같은 이름의 상·하행 정류장을 묶는다. 이름이 없는 거점(진안군청)은 좌표 500m 안 정류장에서 고른다.
+   두 군에 같은 이름이 있어도 hub.city 로 그 군 정류장만 남긴다. */
 function nsHubGroup(all, hub){
   const nodes = [], seen = {};
-  hub.ns.forEach(nm => all.forEach(s => {
-    if (s.nm !== nm || seen[s.id]) return;
+  const pool = all.filter(s => !hub.city || s.c === hub.city || (s.cs && s.cs.indexOf(hub.city) >= 0));
+  const push = s => {
+    if (!s || seen[s.id]) return;
     seen[s.id] = 1;
-    nodes.push({ id:s.id, nm:s.nm, no:s.no, distance:0, lat:s.lat, lng:s.lng, live:0 });
-  }));
+    nodes.push({ id:s.id, nm:s.nm, no:s.no, distance:0, lat:s.lat, lng:s.lng, c:s.c, cs:s.cs, live:0 });
+  };
+  (hub.ns || []).forEach(nm => pool.forEach(s => { if (s.nm === nm) push(s); }));
+  if (!nodes.length && hub.lat != null && hub.lng != null){
+    const near = pool.map(s => ({ s:s, d:nsDistance(hub.lat, hub.lng, s.lat, s.lng) }))
+      .filter(x => x.d <= 500).sort((a, b) => a.d - b.d);
+    const names = [];
+    near.forEach(x => { if (names.indexOf(x.s.nm) < 0) names.push(x.s.nm); });
+    names.slice(0, 2).forEach(nm => near.filter(x => x.s.nm === nm).forEach(x => push(x.s)));
+  }
   return { name: hub.t, distance: 0, nodes: nodes, live: false };
+}
+/* 정류장 도착정보 — 두 군에 함께 등록된 정류장은 두 cityCode 로 모두 조회해 합친다 */
+function nsArvl(n, rows){
+  const cs = (n && n.cs && n.cs.length) ? n.cs : [(n && n.c) || NS_CITIES[0]];
+  return Promise.all(cs.map(c => nsItems('ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList',
+    { cityCode:c, nodeId:n.id, numOfRows:rows || 20 }).catch(() => [])))
+    .then(lists => lists.reduce((a, b) => a.concat(b), []));
 }
 function nsHubState(){
   const box = document.querySelector('.nstop-hubs');
@@ -3297,7 +3334,7 @@ function nsHubState(){
 function nsPickStop(st){
   const box = document.getElementById('nstopBody');
   NSTOP.mode = 'stop';
-  NSTOP.sel = { nm: st.nm, id: st.id || '', label: st.label || st.nm, hub: (st.hub && st.hub.t) || '', lat: st.lat, lng: st.lng, no: st.no || '' };
+  NSTOP.sel = { nm: st.nm, id: st.id || '', label: st.label || st.nm, hub: (st.hub && st.hub.t) || '', lat: st.lat, lng: st.lng, no: st.no || '', c: st.c || '', cs: st.cs || [] };
   NSTOP.groups = []; NSTOP.gi = 0; NSTOP.dirs = []; NSTOP.at = null; NSTOP.auto = false; NSTOP.note = '';
   NSTOP.denied = false;
   nsSavePick(NSTOP.sel);
@@ -3306,17 +3343,23 @@ function nsPickStop(st){
   nsHubState();
   nsStops().then(all => {
     NSTOP.all = all;
-    const g = st.hub ? nsHubGroup(all, st.hub) : nsStopGroup(all, st);
+    const hit0 = !st.hub && st.id ? all.filter(s => s.id === st.id)[0] : null;   /* 저장해 둔 정류장의 cityCode 복원 */
+    const hit = hit0 && (st.lat == null || nsDistance(st.lat, st.lng, hit0.lat, hit0.lng) < 2000) ? hit0 : null;
+    const g = st.hub ? nsHubGroup(all, st.hub) : nsStopGroup(all, hit || st);
     if (!g.nodes.length) throw new Error('no node');
     NSTOP.groups = [g];
+    const first = g.nodes[0];
+    if (!st.hub) NSTOP.sel.label = first.nm;   /* 저장해 둔 옛 이름 대신 실제 정류장 이름 */
+    NSTOP.sel.id = first.id; NSTOP.sel.c = first.c; NSTOP.sel.cs = first.cs;
+    nsSavePick(NSTOP.sel);
     return nsEach(g.nodes.slice(0, 2), 2, n =>
-      nsItems('ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList', { cityCode:NS_CITY, nodeId:n.id, numOfRows:20 })
-        .then(list => { n.live = list.length; }).catch(() => {}));
+      nsArvl(n).then(list => { n.live = list.length; }).catch(() => {}));
   }).then(() => {
     NSTOP.groups[0].live = NSTOP.groups[0].nodes.some(n => n.live > 0);
     nstopLoad(false);
     nstopStart();
   }).catch(() => {
+    nsSavePick(null);   /* 이 지역 자료에 없는 정류장이 저장돼 있으면 지운다 */
     nsBar('정류장 정보를 불러오지 못했습니다', true);
     if (box) box.innerHTML = '<p class="nstop-empty">정류장 정보를 불러오지 못했습니다. '
       + '<button type="button" class="nstop-link" data-ns-retry>내 위치로 찾기</button></p>';
@@ -3355,10 +3398,10 @@ function nsHubPick(i){
   if (!hub) return;
   const go = all => {
     NSTOP.all = all;
-    let first = null;
-    for (const nm of hub.ns){ first = all.filter(s => s.nm === nm)[0]; if (first) break; }
+    const g = nsHubGroup(all, hub);
+    const first = g.nodes[0] || null;
     if (!first){ nsBar('거점 정류장을 찾지 못했습니다', true); return; }
-    nsPickStop({ nm:first.nm, id:first.id, label:hub.t, hub:hub, lat:first.lat, lng:first.lng, no:first.no });
+    nsPickStop({ nm:first.nm, id:first.id, label:hub.t, hub:hub, lat:first.lat, lng:first.lng, no:first.no, c:first.c, cs:first.cs });
   };
   if (NSTOP.all && NSTOP.all.length) return go(NSTOP.all);
   nsBar('‘' + hub.t + '’ 정류장을 찾는 중…', true);
@@ -3586,7 +3629,7 @@ function nstopNearby(lat, lng, silent, note){
         if (nsDistance(x.nodes[0].lat, x.nodes[0].lng, it.s.lat, it.s.lng) < 600){ g = x; break; }
       }
       if (!g){ g = { name: it.s.nm, distance: it.d, nodes: [], live: false }; groups.push(g); }
-      g.nodes.push({ id: it.s.id, no: it.s.no, distance: it.d, lat: it.s.lat, lng: it.s.lng, live: 0 });
+      g.nodes.push({ id: it.s.id, no: it.s.no, nm: it.s.nm, distance: it.d, lat: it.s.lat, lng: it.s.lng, c: it.s.c, cs: it.s.cs, live: 0 });
     });
     groups.sort((a, b) => a.distance - b.distance);
     NSTOP.groups = groups.slice(0, 8);
@@ -3595,8 +3638,7 @@ function nstopNearby(lat, lng, silent, note){
     /* 앞쪽 4개 정류장의 실시간 도착정보 유무만 미리 확인 → 비어 있지 않은 가장 가까운 정류장 선택 */
     const probe = [];
     NSTOP.groups.slice(0, 4).forEach(g => g.nodes.forEach(n => probe.push(n)));
-    return nsEach(probe, 4, n => nsItems('ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList', { cityCode:NS_CITY, nodeId:n.id, numOfRows:20 })
-      .then(list => { n.live = list.length; }));
+    return nsEach(probe, 4, n => nsArvl(n).then(list => { n.live = list.length; }));
   }).then(() => {
     NSTOP.groups.slice(0, 4).forEach(g => { g.live = g.nodes.some(n => n.live > 0); });
     let gi = 0;
@@ -3611,21 +3653,28 @@ function nstopNearby(lat, lng, silent, note){
       + '<button type="button" class="nstop-link" data-ns-retry>다시 찾기</button></p>';
   });
 }
-/* 정류장 한 곳의 도착 TOP 3 (BIS 우선 + 실시간 GPS 보완) */
-function nsStopTop3(nodeId){
+/* 정류장 한 곳의 도착 TOP 3 (BIS 우선 + 실시간 GPS 보완)
+   · node.cs 의 cityCode 로 도착·경유노선을 함께 조회한다(두 군에 걸친 정류장 대응).
+   · 노선 정류장 목록·실시간 위치 조회에도 그 노선을 받아 온 cityCode 를 그대로 넘긴다. */
+function nsStopTop3(node){
+  const nodeId = node.id;
+  const cs = (node.cs && node.cs.length) ? node.cs : [node.c || NS_CITIES[0]];
   return Promise.all([
-    nsItems('ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList', { cityCode:NS_CITY, nodeId:nodeId, numOfRows:40 }).catch(() => []),
-    nsItems('BusSttnInfoInqireService/getSttnThrghRouteList', { cityCode:NS_CITY, nodeid:nodeId, numOfRows:60 }).catch(() => [])
+    Promise.all(cs.map(c => nsItems('ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList', { cityCode:c, nodeId:nodeId, numOfRows:40 }).catch(() => [])))
+      .then(lists => lists.reduce((a, b) => a.concat(b), [])),
+    Promise.all(cs.map(c => nsItems('BusSttnInfoInqireService/getSttnThrghRouteList', { cityCode:c, nodeid:nodeId, numOfRows:60 })
+      .catch(() => []).then(list => list.map(r => ({ r:r, c:c })))))
+      .then(lists => lists.reduce((a, b) => a.concat(b), []))
   ]).then(both => {
     const bis = both[0], rts = both[1];
     const seen = {}, routes = [];
-    rts.forEach(r => { const id = String(r.routeid || ''); if (!id || seen[id]) return; seen[id] = 1; routes.push(r); });
+    rts.forEach(t => { const id = String(t.r.routeid || ''); if (!id || seen[id]) return; seen[id] = 1; routes.push(t); });
     const use = routes.slice(0, 16);
-    return nsEach(use, 4, r => nsRouteStops(r.routeid).then(st => {
+    return nsEach(use, 4, rt => nsRouteStops(rt.r.routeid, rt.c).then(st => {
       let i = -1;
       for (let k = 0; k < st.length; k++){ if (st[k].nodeid === nodeId){ i = k; break; } }
-      if (i < 0) return { r:r, ord:0, len:st.length, next:'', prev:'' };
-      return { r:r, ord:st[i].nodeord || (i + 1), len:st.length, next:(st[i + 1] || {}).nodenm || '', prev:(st[i - 1] || {}).nodenm || '' };
+      if (i < 0) return { r:rt.r, ord:0, len:st.length, next:'', prev:'' };
+      return { r:rt.r, ord:st[i].nodeord || (i + 1), len:st.length, next:(st[i + 1] || {}).nodenm || '', prev:(st[i - 1] || {}).nodenm || '' };
     })).then(infos0 => {
       const infos = infos0.filter(x => !!x);
       const nextCount = {}, endCount = {};
@@ -3674,7 +3723,7 @@ function nsStopTop3(nodeId){
           return {
             items: out.slice(0, 3),
             dirLabel: nexts[0] ? (nexts[0] + ' 방면') : (ends[0] ? (ends[0] + ' 방면') : ''),
-            routes: routes.slice(0, 24).map(r => ({ no:String(r.routeno), id:String(r.routeid) })),
+            routes: routes.slice(0, 24).map(rt => ({ no:String(rt.r.routeno), id:String(rt.r.routeid) })),
             count: routes.length
           };
         });
@@ -3688,7 +3737,7 @@ function nstopLoad(silent){
   if (!silent){ NSTOP.dirs = []; NSTOP.at = null; nstopPaint(); }
   nsBar(silent ? '도착정보 갱신 중…' : '도착정보를 확인하는 중…', true);
   const nodes = g.nodes.slice(0, 2);
-  Promise.all(nodes.map(n => nsStopTop3(n.id))).then(list => {
+  Promise.all(nodes.map(n => nsStopTop3(n))).then(list => {
     NSTOP.dirs = nodes.map((n, i) => ({ node:n, res:list[i] }));
     NSTOP.at = nsClock();
     NSTOP.busy = false;
@@ -3722,7 +3771,7 @@ function nsNearGroups(all, lat, lng, max){
       if (nsDistance(x.nodes[0].lat, x.nodes[0].lng, it.s.lat, it.s.lng) < 600){ g = x; break; }
     }
     if (!g){ g = { name: it.s.nm, distance: it.d, nodes: [], live: false }; groups.push(g); }
-    g.nodes.push({ id: it.s.id, no: it.s.no, distance: it.d, lat: it.s.lat, lng: it.s.lng, live: 0 });
+    g.nodes.push({ id: it.s.id, no: it.s.no, nm: it.s.nm, distance: it.d, lat: it.s.lat, lng: it.s.lng, c: it.s.c, cs: it.s.cs, live: 0 });
   });
   groups.sort((a, b) => a.distance - b.distance);
   return groups.slice(0, max || 8);
@@ -3740,13 +3789,19 @@ function nstopPrefetch(){
     NSTOP.all = all;
     if (p){
       const hb = p.hub ? NS_HUBS.filter(h => h.t === p.hub)[0] : null;
-      const g = hb ? nsHubGroup(all, hb) : nsStopGroup(all, p);
-      if (!g || !g.nodes.length || !g.nodes[0].id) return;
-      NSTOP.mode = 'stop'; NSTOP.note = ''; NSTOP.auto = false;
-      NSTOP.sel = { nm:g.nodes[0].nm, id:g.nodes[0].id, label:(p.label || (hb && hb.t) || p.nm),
-        hub:(hb && hb.t) || '', lat:g.nodes[0].lat, lng:g.nodes[0].lng, no:g.nodes[0].no || '' };
-      NSTOP.groups = [g]; NSTOP.gi = 0;
-      return nstopLoad(true);
+      const hit = !hb && p.id ? all.filter(s => s.id === p.id)[0] : null;   /* 같은 id라도 좌표가 다른 옛 정류장은 버린다 */
+      const ok = hit && nsDistance(p.lat, p.lng, hit.lat, hit.lng) < 2000 ? hit : null;
+      const g = hb ? nsHubGroup(all, hb) : (ok ? nsStopGroup(all, ok) : null);
+      if (g && g.nodes.length && g.nodes[0].id){
+        NSTOP.mode = 'stop'; NSTOP.note = ''; NSTOP.auto = false;
+        NSTOP.sel = { nm:g.nodes[0].nm, id:g.nodes[0].id, label:(hb && hb.t) || g.nodes[0].nm,
+          hub:(hb && hb.t) || '', lat:g.nodes[0].lat, lng:g.nodes[0].lng, no:g.nodes[0].no || '',
+          c:g.nodes[0].c, cs:g.nodes[0].cs };
+        nsSavePick(NSTOP.sel);
+        NSTOP.groups = [g]; NSTOP.gi = 0;
+        return nstopLoad(true);
+      }
+      nsSavePick(null);   /* 이전 지역(완주·전주)에서 저장한 정류장은 지운다 */
     }
     if (sv){
       const groups = nsNearGroups(all, sv.lat, sv.lng, 8);
@@ -3761,7 +3816,7 @@ function nstopPrefetch(){
     if (hg && hg.nodes.length && hg.nodes[0].id){
       NSTOP.mode = 'stop'; NSTOP.note = ''; NSTOP.auto = false;
       NSTOP.sel = { nm:hg.nodes[0].nm, id:hg.nodes[0].id, label:hub.t, hub:hub.t,
-        lat:hg.nodes[0].lat, lng:hg.nodes[0].lng, no:hg.nodes[0].no || '' };
+        lat:hg.nodes[0].lat, lng:hg.nodes[0].lng, no:hg.nodes[0].no || '', c:hg.nodes[0].c, cs:hg.nodes[0].cs };
       NSTOP.groups = [hg]; NSTOP.gi = 0;
       return nstopLoad(true);
     }
@@ -4015,7 +4070,7 @@ function bmOpen(no){
     drawCourse(r, 0);
   }).catch(() => { bmDynRoute(no); });
 }
-/* 정적 routes.json에 없는 노선 → TAGO에서 정류장·방향을 즉석 조회 (111·732 등) */
+/* 정적 routes.json에 없는 노선 → TAGO에서 정류장·방향을 즉석 조회 (진안 35320 · 무주 35330) */
 const BM_API = 'https://seosan-bus.aitalk-private.workers.dev/';
 function bmTago(p){
   return fetch(BM_API + '?path=' + p + '&_=' + Date.now(), { cache: 'no-store' })
@@ -4030,12 +4085,18 @@ function bmDynRoute(no){
   if (!num) return;
   bmSub.textContent = 'TAGO 확인 중…';
   bmStops.innerHTML = '<li><span class="sq"></span><span class="snm">TAGO에서 정류장을 불러오는 중…</span><span class="sno"></span></li>';
-  bmTago('BusRouteInfoInqireService/getRouteNoList&routeNo=' + encodeURIComponent(num) + '&numOfRows=20')
+  bmTago('BusRouteInfoInqireService/getRouteNoList&cityCode=' + NS_CITIES[0] + '&routeNo=' + encodeURIComponent(num) + '&numOfRows=20')
     .then(j => {
-      const rts = bmItems(j).filter(x => String(x.routeno) === num);
+      const rts0 = bmItems(j).filter(x => String(x.routeno) === num).map(x => ({ r:x, c:NS_CITIES[0] }));
+      if (rts0.length || NS_CITIES.length < 2) return rts0;
+      return bmTago('BusRouteInfoInqireService/getRouteNoList&cityCode=' + NS_CITIES[1] + '&routeNo=' + encodeURIComponent(num) + '&numOfRows=20')
+        .then(j2 => bmItems(j2).filter(x => String(x.routeno) === num).map(x => ({ r:x, c:NS_CITIES[1] })));
+    })
+    .then(rts0 => {
+      const rts = rts0.map(x => Object.assign({ city:x.c }, x.r));
       if (!rts.length) throw new Error('no route');
       return Promise.all(rts.slice(0, 4).map(rt =>
-        bmTago('BusRouteInfoInqireService/getRouteAcctoThrghSttnList&routeId=' + encodeURIComponent(rt.routeid) + '&numOfRows=300')
+        bmTago('BusRouteInfoInqireService/getRouteAcctoThrghSttnList&cityCode=' + rt.city + '&routeId=' + encodeURIComponent(rt.routeid) + '&numOfRows=300')
           .then(j2 => {
             const st = bmItems(j2).sort((a, b) => (+a.nodeord) - (+b.nodeord))
               .map(s => [s.nodenm, s.nodeno ? String(s.nodeno) : '', +s.gpslati, +s.gpslong])
@@ -4101,7 +4162,7 @@ function ensureMap(){
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18, attribution: '© OpenStreetMap'
   }).addTo(_map);
-  _map.setView([36.784, 126.452], 11);
+  _map.setView([35.95, 127.55], 10);   /* 진안·무주 중심 */
   setTimeout(() => { if (_map) _map.invalidateSize(); }, 120);
   return _map;
 }
@@ -4495,7 +4556,7 @@ renderCity = function(){
            <table class="xtab ct"><thead><tr><th>노선</th><th>기점 → 종점</th><th>첫차</th><th>막차</th><th>지도</th></tr></thead>
              <tbody>${jjRouteRows()}</tbody></table>
          </div></div>
-         <p class="bnote">첫차·막차는 국가대중교통정보센터(TAGO) 전주시(35010) 노선 정보 기준입니다(진안·무주 읍면 노선은 전주 BIS에 함께 등록). 노선도를 누르면 정류장 순서와 위치, 지금 운행 중인 버스 위치를 볼 수 있어요.</p>`);
+         <p class="bnote">첫차·막차는 국가대중교통정보센터(TAGO) 진안군(35320)·무주군(35330) 노선 정보 기준입니다. 노선도를 누르면 정류장 순서와 위치, 지금 운행 중인 버스 위치를 볼 수 있어요.</p>`);
   nstopBind();
 };
 function term2Card(t){
@@ -4543,7 +4604,7 @@ renderInter = function(){
       <p class="bnote" style="margin:0 0 10px">진안터미널·무주터미널에서 전주·대전·서울·광주 방면 시외버스가 섭니다. 배차·잔여석은 버스타고·코버스에서 확인하세요.</p>
       <div class="acts"><a class="btn solid" href="https://www.bustago.or.kr" target="_blank" rel="noopener">버스타고 시간표</a>
       <a class="btn" href="https://www.kobus.co.kr" target="_blank" rel="noopener">코버스 예매</a></div>
-    </div></section>` + `<p class="bnote" style="padding:10px 4px 0">삼례터미널·고산터미널을 지나는 노선은 위 ‘시내버스’ 목록과 실시간 도착에서 확인할 수 있습니다.</p>`;
+    </div></section>` + `<p class="bnote" style="padding:10px 4px 0">진안·무주 읍면 노선은 위 ‘시내버스’ 목록과 실시간 도착에서 확인할 수 있습니다.</p>`;
   }
 };
 
