@@ -1396,7 +1396,7 @@ body.lock{overflow:hidden}
         <button class="install hero-install" id="installBtn" type="button" aria-label="홈 화면에 추가"><span class="hi-ic" aria-hidden="true">📲</span><span class="hi-tx">홈 화면 추가</span><span class="hi-st" aria-hidden="true">설치</span></button>
       </div>
       <div class="hero-hubrow">
-        <a class="hero-hub" href="https://seosan-info.github.io/jeonbuk/" aria-label="전북 통합생활정보로 이동">
+        <a class="hero-hub" href="https://seosan-info.github.io/jeonbuk/" data-hub-back="https://seosan-info.github.io/jeonbuk/" aria-label="전북 통합생활정보로 이동">
           <span class="hb-ic" aria-hidden="true">🏠</span><span class="hb-tx">전북 통합생활정보</span><span class="hb-ar" aria-hidden="true">→</span>
         </a>
         <button class="favstar" id="favstar" type="button" aria-pressed="false" aria-label="즐겨찾기 보기"><span class="fs-ic" aria-hidden="true">☆</span><span class="fs-n" id="favstarn">0</span></button>
@@ -4618,6 +4618,17 @@ try {
     + '@media(min-width:861px){.subrow.ktrow{flex-wrap:wrap;overflow:visible;padding-bottom:0}}';
   document.head.appendChild(stKt);
 } catch(e){}
+
+
+/* 허브로 돌아갈 때도 ?me=1 을 유지 — 조회수 제외가 왕복에서 끊기지 않게 (2026-12-10) */
+(function(){
+  try {
+    if (!/[?&]me=1/.test(location.search)) return;
+    document.querySelectorAll('a[data-hub-back]').forEach(function(a){
+      a.href = a.getAttribute('data-hub-back') + '?me=1';
+    });
+  } catch(e){}
+})();
 
 /* 패치 적용 뒤 첫 화면을 새 렌더러로 다시 그린다(80개 단위·구 필터 반영) */
 window.__jjauto = (function(){ try { renderTabs(); renderSubs(); render(); return 'ok'; } catch(e){ return 'ERR: ' + (e && e.message); } })();
