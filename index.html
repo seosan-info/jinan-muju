@@ -4623,7 +4623,9 @@ try {
 /* 허브로 돌아갈 때도 ?me=1 을 유지 — 조회수 제외가 왕복에서 끊기지 않게 (2026-12-10) */
 (function(){
   try {
-    if (!/[?&]me=1/.test(location.search)) return;
+    var meOn = /[?&]me=1/.test(location.search);
+    try { meOn = meOn || localStorage.getItem('stat_ignore_me') === '1'; } catch(e){}
+    if (!meOn) return;
     document.querySelectorAll('a[data-hub-back]').forEach(function(a){
       a.href = a.getAttribute('data-hub-back') + '?me=1';
     });
