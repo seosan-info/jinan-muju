@@ -1691,7 +1691,7 @@ const state = { tier:'clinic', sub:'all', evm:'all', evt:'all', q:'', pos:null }
    집계 제외: 자동 검증 브라우저(navigator.webdriver) · 로컬 파일(file:) ·
    ?notrack=1 로 한 번 설정하면 그 뒤로도 계속 빠지는 이 기기(localStorage 'site_notrack',
    해제는 ?track=1) · 예전 이름 ?me=1 / ?me=0 도 그대로 인정한다. */
-const STAT_URL = 'https://pickle-office-hwan-default-rtdb.asia-southeast1.firebasedatabase.app/site_stats/wanju.json';
+const STAT_URL = 'https://pickle-office-hwan-default-rtdb.asia-southeast1.firebasedatabase.app/site_stats/jinan-muju.json';
 const STAT_ME_KEY = 'stat_ignore_me';   /* 예전 이름(?me=1) — 계속 인정 */
 const STAT_NT_KEY = 'site_notrack';     /* ?notrack=1 → 이 기기는 영구히 집계 제외 */
 function statQuery(){
@@ -2702,7 +2702,7 @@ document.getElementById('totop').addEventListener('click', e => {
 
 
 /* ══ 즐겨찾기 · 지금 문 연 곳 · 홈 화면에 추가 ══════ */
-const FAV_KEY = 'wanju_favs';
+const FAV_KEY = 'jinanmuju_favs';
 let favs = new Set();
 try { const raw = localStorage.getItem(FAV_KEY); if (raw) favs = new Set(JSON.parse(raw)); } catch(e){}
 function isFav(id){ return favs.has(id); }
