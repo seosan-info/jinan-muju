@@ -4610,10 +4610,12 @@ document.addEventListener('click', function(e){
 }, true);
 try {
   const stKt = document.createElement('style');
-  stKt.textContent = '.subrow.ktrow{margin-top:6px}'
-    + '.subrow.ktrow button .lbl{white-space:nowrap}'
-    + '@media(max-width:430px){.subrow.ktrow{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}'
-    + '.subrow.ktrow::-webkit-scrollbar{display:none}}';
+  stKt.textContent = '.subrow.ktrow{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;padding:1px 1px 3px;'
+    + '-webkit-overflow-scrolling:touch;scrollbar-width:none}'
+    + '.subrow.ktrow::-webkit-scrollbar{display:none}'
+    + '.subrow.ktrow button{flex:0 0 auto;width:auto;white-space:nowrap;padding:7px 10px}'
+    + '.subrow.ktrow button .lbl{overflow:visible;text-overflow:clip}'
+    + '@media(min-width:861px){.subrow.ktrow{flex-wrap:wrap;overflow:visible;padding-bottom:0}}';
   document.head.appendChild(stKt);
 } catch(e){}
 
