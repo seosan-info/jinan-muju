@@ -3179,7 +3179,8 @@ function nsItems(path, params){
   for (const k in params) if (params[k] != null) q.set(k, params[k]);
   /* 응답 없는 1개 노선이 전체를 붙잡지 않게 4.5초에 끊는다 */
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  const ms = (path.indexOf('getSttnNoList') >= 0) ? 9000 : 4500;   /* 정류장 전체 목록은 길게, 개별 노선은 짧게 */
+  const ms = (path.indexOf('getSttnNoList') >= 0) ? 9000
+    : (/getSttnThrghRouteList|getRouteAcctoThrghSttnList/.test(path) ? 6000 : 4500);   /* 정류장 전체 목록은 길게, 개별 노선은 짧게 */
   const tm = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch(e){} }, ms) : null;
   const opt = { cache:'no-store' };
   if (ctrl) opt.signal = ctrl.signal;
@@ -3733,11 +3734,12 @@ function nsPrefetchMeta(g){
   NSTOP.meta = g.name;
   setTimeout(() => {
     try {
+      /* TAGO 동시 세션을 아끼려고 노선 목록(2회)만 먼저 받고, 정류장 순서는 앞 6개 노선만 */
       nsEach(g.nodes.slice(0, 2), 2, n => nsNodeRoutes(n.id, n.c).then(rts =>
-        nsEach((rts || []).slice(0, 16), 8, r => nsRouteStops(r.routeid, n.c || r.c).catch(() => []))
+        nsEach((rts || []).slice(0, 6), 2, r => nsRouteStops(r.routeid, n.c || r.c).catch(() => []))
       )).catch(() => {});
     } catch(e){}
-  }, 1200);
+  }, 2000);
 }
 /* 정류장 한 곳의 도착 TOP 3 (BIS 우선 + 실시간 GPS 보완)
    · node.cs 의 cityCode 로 도착·경유노선을 함께 조회한다(두 군에 걸친 정류장 대응).
@@ -3754,7 +3756,7 @@ function nsStopTop3(node){
     const seen = {}, routes = [];
     rts.forEach(t => { const id = String(t.r.routeid || ''); if (!id || seen[id]) return; seen[id] = 1; routes.push(t); });
     const use = routes.slice(0, 16);
-    return nsEach(use, 10, rt => nsRouteStops(rt.r.routeid, rt.c).then(st => {
+    return nsEach(use, 8, rt => nsRouteStops(rt.r.routeid, rt.c).then(st => {
       let i = -1;
       for (let k = 0; k < st.length; k++){ if (st[k].nodeid === nodeId){ i = k; break; } }
       if (i < 0) return { r:rt.r, ord:0, len:st.length, next:'', prev:'' };
@@ -3780,7 +3782,7 @@ function nsStopTop3(node){
       });
       const bisRid = {}, bisNo = {};
       out.forEach(x => { if (x.routeId) bisRid[x.routeId] = 1; bisNo[x.no] = 1; });
-      return nsEach(infos.filter(x => x.ord > 0), 4, x =>
+      return nsEach(infos.filter(x => x.ord > 0), 6, x =>
         nsItems('BusLcInfoInqireService/getRouteAcctoBusLcList', { routeId:x.r.routeid, numOfRows:40 }).then(locs => {
           const list = [];
           locs.forEach(b => {
