@@ -3803,8 +3803,8 @@ function nsItems(path, params){
   if (!q.has('cityCode') && typeof NS_CITY !== 'undefined' && NS_CITY) q.set('cityCode', NS_CITY);   /* TAGO 조회 cityCode 필수 — 누락 시 Worker 기본 34050(서산)로 조회됨 */
   /* 응답 없는 1개 노선이 전체를 붙잡지 않게 4.5초에 끊는다 */
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  const ms = (path.indexOf('getSttnNoList') >= 0) ? 9000
-    : (/getSttnThrghRouteList|getRouteAcctoThrghSttnList/.test(path) ? 6000 : 4500);   /* 정류장 전체 목록은 길게, 개별 노선은 짧게 */
+  const ms = (path.indexOf('getSttnNoList') >= 0) ? 18000
+    : (/getSttnThrghRouteList|getRouteAcctoThrghSttnList/.test(path) ? 10000 : 4500);   /* 정류장 전체 목록은 길게, 개별 노선은 짧게 */
   const tm = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch(e){} }, ms) : null;
   const opt = { cache:'no-store' };
   if (ctrl) opt.signal = ctrl.signal;
@@ -3841,12 +3841,13 @@ function nsStops(){
     const raw = localStorage.getItem('jinanmuju_stops_v2');
     if (raw){
       const o = JSON.parse(raw);
-      if (o && o.v && o.v.length && Date.now() - o.t < 12 * 3600 * 1000) return Promise.resolve(o.v);
+      if (o && o.full && o.v && o.v.length && Date.now() - o.t < 12 * 3600 * 1000) return Promise.resolve(o.v);
     }
   } catch(e){}
   const one = (city, pg, tryN) => nsItems('BusSttnInfoInqireService/getSttnNoList', { cityCode:city, numOfRows:1000, pageNo:pg })
     .catch(e => (tryN > 1 ? new Promise(r => setTimeout(r, 700)).then(() => one(city, pg, tryN - 1)) : Promise.reject(e)));
-  const byCity = city => Promise.all([one(city, 1, 2), one(city, 2, 2).catch(() => [])]);
+  let ok = true;
+  const byCity = city => Promise.all([one(city, 1, 2), one(city, 2, 2).catch(() => { ok = false; return []; })]);
   return Promise.all(NS_CITIES.map(byCity)).then(parts => {
     const byId = {}, v = [];
     parts.forEach((list, k) => list[0].concat(list[1]).forEach(s => {
@@ -3857,7 +3858,9 @@ function nsStops(){
       const o = { id:id, nm:nm, no:String(s.nodeno || ''), lat:lat, lng:lng, c:c, cs:[c] };
       byId[id] = o; v.push(o);
     }));
-    try { localStorage.setItem('jinanmuju_stops_v2', JSON.stringify({ t:Date.now(), v:v })); } catch(e){}
+    const full = ok && parts.every(list => list[0].length > 0 && (list[0].length < 1000 || list[1].length > 0));
+    /* 전 장을 온전히 받았을 때만 12시간 캐시 — 일부만 받은 목록이 캐시로 남아 거점 칩·이름 검색을 막지 않게 */
+    if (full) { try { localStorage.setItem('jinanmuju_stops_v2', JSON.stringify({ t:Date.now(), v:v, full:true })); } catch(e){} }
     return v;
   });
 }
@@ -4065,7 +4068,7 @@ function nsHubNames(all, hub){
   if (part.length) return take(part);
   return [];
 }
-function nsHubPick(i){
+function nsHubPick(i, retry){
   const hub = NS_HUBS[i];
   if (!hub) return;
   const go = all => {
@@ -4073,7 +4076,10 @@ function nsHubPick(i){
     const hubN = nsHubNames(all, hub);
     const g = nsHubGroup(all, { t:hub.t, ns:hubN });
     const first = g.nodes[0] || null;
-    if (!first){ nsBar('거점 정류장을 찾지 못했습니다', true); return; }
+    if (!first){
+      if (!retry){ NSTOP.all = null; nsBar('‘' + hub.t + '’ 정류장을 다시 찾는 중…', true); return nsHubPick(i, true); }
+      nsBar('거점 정류장을 찾지 못했습니다', true); return;
+    }
     nsPickStop({ nm:first.nm, id:first.id, label:hub.t, hub: (typeof hubN !== 'undefined' ? { t:hub.t, ns:hubN } : hub), lat:first.lat, lng:first.lng, no:first.no, c:first.c, cs:first.cs });
   };
   if (NSTOP.all && NSTOP.all.length) return go(NSTOP.all);
@@ -4393,7 +4399,7 @@ function nsStopsSync(){
       const k = localStorage.key(i);
       if (!k || k.indexOf('_stops_v1') < 0) continue;
       const o = JSON.parse(localStorage.getItem(k) || 'null');
-      if (o && o.v && o.v.length) return o.v;
+      if (o && o.full && o.v && o.v.length) return o.v;
     }
   } catch(e){}
   return null;
